@@ -144,6 +144,10 @@ function stitch(article, next) {
     a.append(" ", ...b.childNodes);
   } else if (a.tagName === "PRE") {
     a.firstChild.append("\n" + b.textContent);
+  } else if (a.tagName === "TABLE" && a.rows[0]?.cells.length === b.rows[0]?.cells.length) {
+    const rows = [...b.rows];
+    if (rows[0].textContent === a.rows[0].textContent) rows.shift(); // repeated header
+    a.tBodies[0].append(...rows);
   } else if (a.tagName === "UL") {
     a.append(...b.childNodes);
   } else return;
