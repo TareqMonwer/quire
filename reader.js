@@ -1,7 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const id = new URLSearchParams(location.search).get("book");
 const fonts = {
-  serif: 'Charter, "Iowan Old Style", Georgia, serif',
+  serif: '"Noto Serif", Charter, "Iowan Old Style", Georgia, serif',
   book: 'Palatino, "Book Antiqua", serif',
   sans: 'system-ui, -apple-system, "Segoe UI", sans-serif',
   legible: "Verdana, Tahoma, sans-serif",
@@ -13,6 +13,13 @@ const settings = { font: touch ? "sans" : "serif", size: 19, leading: touch ? 1.
                    theme: dark ? "black" : "light",
                    ...JSON.parse(localStorage.getItem("quire") || "{}") };
 let book, index = 0, loading = 0, words = 0, title = "";
+
+// A computer gets its own layout: an icon rail instead of the bars.
+const web = matchMedia("(min-width: 56rem) and (pointer: fine)").matches;
+if (web) {
+  document.documentElement.classList.add("web");
+  if (!settings.web) Object.assign(settings, { web: true, font: "serif", size: 20, leading: 1.75, width: 66 });
+}
 
 // Settings
 function applySettings() {
@@ -27,7 +34,8 @@ function applySettings() {
   if (!meta) document.head.append(meta = Object.assign(document.createElement("meta"), { name: "theme-color" }));
   meta.content = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
 }
-for (const input of document.querySelectorAll("[data-setting]")) {
+if (web) buildWeb();
+for (const input of document.querySelectorAll("input[data-setting], select[data-setting]")) {
   const key = input.dataset.setting;
   input.value = settings[key];
   input.oninput = () => {
@@ -39,16 +47,93 @@ for (const input of document.querySelectorAll("[data-setting]")) {
 }
 applySettings();
 
+function buildWeb() {
+  const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+  const button = (node, label, d) => {
+    node.innerHTML = icon(d);
+    node.title = node.ariaLabel = label;
+    return node;
+  };
+  const rail = (where, ...nodes) => {
+    const nav = document.createElement("nav");
+    nav.className = `rail ${where} chrome`;
+    nav.append(...nodes);
+    document.body.append(nav);
+  };
+  const search = button(document.createElement("button"), "Search in this book", "M10 4a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM15 15l5 5");
+  search.onclick = () => { closePanels(); $("tocButton").click(); showTab("Search"); };
+  const up = button(document.createElement("button"), "Back to top", "M12 20V5M5 12l7-7 7 7");
+  up.onclick = () => scrollTo({ top: 0, behavior: "smooth" });
+  rail("upper",
+    button($("tocButton"), "Contents", "M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1"),
+    search,
+    button($("bookmark"), "Bookmark this spot", "M6 4h12v16l-6-4-6 4z"));
+  rail("lower", up,
+    button($("original"), "Original page", "M6 3h8l4 4v14H6zM14 3v4h4"),
+    button($("settingsButton"), "Reading settings", "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM10 3h4l.5 2.6 2 1.200 2.500-.9 2 3.500-2 1.700v1.800l2 1.700-2 3.500-2.500-.9-2 1.200-.5 2.600h-4l-.5-2.600-2-1.200-2.500.9-2-3.500 2-1.700v-1.800L3 9.400l2-3.500 2.500.9 2-1.200z"),
+    button(document.querySelector(".top a"), "Back to library", "M6 6l12 12M18 6L6 18"));
+
+  const group = (name, key, options) => `<fieldset><legend>${name}</legend>${options.map(([label, value, sample]) =>
+    `<div><button data-setting="${key}" data-value="${value}"><span>${sample}</span></button>${label}</div>`).join("")}</fieldset>`;
+  const lines = (d) => icon(`M8 7h8M8 12h8M8 17h8${d}`);
+  $("settings").innerHTML =
+    group("Font size", "size", [["Small", 18, "Aa"], ["Medium", 20, "Aa"], ["Large", 24, "Aa"]]) +
+    group("Color mode", "theme", [["Light", "light", "Aa"], ["Sepia", "sepia", "Aa"], ["Dark", "dark", "Aa"]]) +
+    group("Reader width", "width", [["Small", 40, lines("M2 9l3 3-3 3M22 9l-3 3 3 3")], ["Medium", 52, lines("")],
+      ["Large", 66, lines("M5 9l-3 3 3 3M19 9l3 3-3 3")]]) +
+    group("Font family", "font", [["Serif", "serif", "a"], ["Sans-Serif", "sans", "a"], ["Legible", "legible", "a"]]);
+  const choices = [...$("settings").querySelectorAll("button")];
+  const mark = () => {
+    for (const choice of choices)
+      choice.ariaPressed = String(settings[choice.dataset.setting]) === choice.dataset.value;
+  };
+  for (const choice of choices) {
+    choice.onclick = () => {
+      const at = ratio(), { setting, value } = choice.dataset;
+      settings[setting] = Number(value) || value;
+      applySettings();
+      scrollToRatio(at);
+      mark();
+    };
+  }
+  mark();
+
+  const chapters = document.createElement("nav");
+  chapters.id = "chapnav";
+  $("text").after(chapters);
+}
+
+// Previous and next chapter links under the text (computer layout)
+function linkChapters() {
+  if (!web) return;
+  $("chapnav").replaceChildren(...[["Previous chapter", index - 1], ["Next chapter", index + 1]].map(([label, to]) => {
+    const side = document.createElement("div");
+    const part = book.sections[to];
+    if (!part) return side;
+    const small = document.createElement("small");
+    small.textContent = label;
+    const open = document.createElement("button");
+    open.textContent = part.title;
+    open.onclick = () => go(to);
+    side.append(small, open);
+    return side;
+  }));
+}
+
 // Controls: a tap on the text shows or hides them
 function setChrome(visible) {
   document.body.classList.toggle("bare", !visible);
   if (!visible) closePanels();
 }
-function closePanels() { $("toc").hidden = $("settings").hidden = true; }
+function closePanels() {
+  $("toc").hidden = $("settings").hidden = true;
+  $("settingsButton").ariaExpanded = "false";
+}
 function toggle(panel) {
   const open = $(panel).hidden;
   closePanels();
   $(panel).hidden = !open;
+  $("settingsButton").ariaExpanded = String(!$("settings").hidden);
 }
 if (touch) setChrome(false); // open straight into the text
 $("tocButton").onclick = () => {
@@ -68,7 +153,7 @@ document.addEventListener("click", (e) => {
   if (e.target.closest(".chrome, .panel, .sheet, a, button, dialog, pre, .codebox")) return;
   if (String(getSelection())) return; // selecting text is not a tap
   if (!$("toc").hidden || !$("settings").hidden) return closePanels();
-  setChrome(document.body.classList.contains("bare"));
+  if (!web) setChrome(document.body.classList.contains("bare"));
 });
 addEventListener("keydown", (e) => {
   if (e.target.matches("input, select") || $("viewer").open || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -162,7 +247,10 @@ async function go(to, at = 0) {
   try {
     data = await Source.section(id, to);
   } catch (error) {
-    if (ticket === loading) { loading = 0; $("where").textContent = `Could not load: ${error.message}`; }
+    if (ticket === loading) {
+      loading = 0;
+      $(web ? "chapnav" : "where").textContent = `Could not load: ${error.message}`;
+    }
     return;
   }
   if (ticket !== loading) return;
@@ -171,6 +259,7 @@ async function go(to, at = 0) {
   closePanels();
   title = data.title;
   showWhere();
+  linkChapters();
   $("prev").disabled = to === 0;
   $("next").disabled = to === book.sections.length - 1;
   for (const [i, button] of [...$("chapters").children].entries()) button.classList.toggle("current", i === to);
@@ -328,6 +417,11 @@ $("bookmark").onclick = () => {
   if (!book) return;
   localStorage.setItem(bmKey, JSON.stringify([...bookmarks(),
     { section: index, ratio: ratio(), text: `${title} · ${percent()}%` }]));
+  if (web) {
+    $("bookmark").classList.add("done");
+    setTimeout(() => $("bookmark").classList.remove("done"), 1200);
+    return;
+  }
   $("bookmark").textContent = "★";
   setTimeout(() => { $("bookmark").textContent = "☆"; }, 1200);
 };

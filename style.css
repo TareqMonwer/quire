@@ -139,3 +139,49 @@ article aside.note { border-left:4px solid var(--accent); background:var(--code)
 article aside.note > :last-child { margin-bottom:0; }
 article blockquote { margin:1.4em 0; padding-left:1em; border-left:3px solid var(--line); color:var(--soft); }
 @media (max-width:34rem) { .top { gap:.3rem; } .top a { font-size:.8rem; } }
+
+/* Computer layout (reader.js adds .web to the page) */
+:root.web[data-theme="light"] { --bg:#fff; --fg:#3d3b49; --card:#fff; --line:#ccc; --code:#f5f5f6; }
+:root.web[data-theme="sepia"] { --bg:#fbf9f4; --fg:#3d3b49; --card:#fbf9f4; --line:#d8d2c4; --code:#f1eee5; }
+:root.web[data-theme="dark"] { --bg:#3d3b49; --fg:#eceaf0; --card:#35333f; --line:#5a5767; --code:#322f3b; --accent:#ff8a96; }
+:root.web[data-theme="light"], :root.web[data-theme="sepia"] { --accent:#c2203a; }
+.web .bar { display:none; }
+.web article { box-sizing:content-box; min-height:0; margin-left:max(2rem, calc((100% - var(--width)) / 2 - 2rem)); margin-right:6rem; padding:8rem 0 2rem; }
+.web article h2 { font-style:normal; font-weight:400; font-size:2em; border:0; padding:0; }
+.web article h3 { font-weight:400; font-size:1.3em; }
+.web article h4 { font-weight:400; font-size:1.1em; font-variant:small-caps; }
+.web article h2, .web article h3, .web article h4 { margin:1.6em 0 1em; }
+.web article > :first-child { margin-top:0; }
+.web article li { margin:0; }
+.web article a { font-weight:700; }
+.web article sup { font-weight:700; }
+.web article figure { text-align:left; }
+.web article figure.page img { max-width:52rem; }
+.rail { position:fixed; z-index:3; right:1.6rem; display:flex; flex-direction:column; gap:.6rem; }
+.rail.upper { top:1.4rem; } .rail.lower { bottom:1.4rem; }
+.bare .rail { visibility:hidden; }
+.rail button, .rail a { display:grid; place-items:center; width:2.4rem; height:2.4rem; padding:0; border:0; border-radius:4px; background:transparent; color:var(--fg); }
+.rail button:hover, .rail a:hover { background:var(--code); }
+.rail #settingsButton[aria-expanded="true"], .rail #bookmark.done { background:var(--accent); color:var(--bg); }
+.rail svg, #settings svg { width:1.5rem; height:1.5rem; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.web #settings { top:auto; bottom:1.4rem; right:5rem; width:20rem; max-height:calc(100vh - 2.8rem); gap:0; padding:.4rem 1.5rem; border-radius:3px; }
+#settings fieldset { display:grid; grid-template-columns:repeat(3,1fr); gap:.6rem; margin:0; padding:1rem 0; border:0; border-bottom:1px solid var(--line); text-align:center; font-size:.8rem; }
+#settings fieldset:last-child { border:0; }
+#settings legend { float:left; grid-column:1/-1; font-size:.7rem; font-weight:700; text-transform:uppercase; opacity:.7; }
+#settings fieldset button { display:grid; place-items:center; width:100%; height:4.2rem; margin-bottom:.3rem; border:2px solid transparent; border-radius:0; background:none; font-family:var(--font); }
+#settings button[aria-pressed="true"] { border-color:var(--accent); }
+#settings [data-setting="size"][data-value="18"] { font-size:.95rem; }
+#settings [data-setting="size"][data-value="20"] { font-size:1.25rem; }
+#settings [data-setting="size"][data-value="24"] { font-size:1.6rem; }
+#settings [data-setting="theme"] { border-width:1px; border-color:var(--fg); color:#3d3b49; background:#fff; }
+#settings [data-setting="theme"][data-value="sepia"] { background:#fbf9f4; }
+#settings [data-setting="theme"][data-value="dark"] { background:#3d3b49; color:#fff; }
+#settings [data-setting="theme"][aria-pressed="true"] { border:2px solid var(--accent); }
+#settings [data-value="serif"] { font-family:"Noto Serif",Charter,Georgia,serif; }
+#settings [data-value="sans"] { font-family:system-ui,sans-serif; }
+#settings [data-value="legible"] { font-family:Verdana,sans-serif; }
+#chapnav { display:grid; grid-template-columns:1fr 1fr; max-width:56rem; margin:2rem auto 0; padding:0 6rem 5rem 2rem; }
+#chapnav div { min-width:0; padding:0 2.5rem; }
+#chapnav div + div { border-left:2px solid var(--line); }
+#chapnav small { display:block; font-weight:700; margin-bottom:.6rem; }
+#chapnav button { max-width:100%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; border:0; padding:0; background:none; color:var(--accent); font-size:1.15rem; font-weight:700; text-decoration:underline; }
