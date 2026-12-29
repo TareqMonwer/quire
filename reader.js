@@ -310,10 +310,11 @@ function paintHighlights() {
   $("text").normalize();
   highlights().forEach((h, n) => {
     if (h.section !== index) return;
+    const [start, end] = locate(h);
     const walker = document.createTreeWalker($("text"), NodeFilter.SHOW_TEXT);
     const hits = [];
     for (let node, at = 0; (node = walker.nextNode()); at += node.length) {
-      const from = Math.max(0, h.start - at), to = Math.min(node.length, h.end - at);
+      const from = Math.max(0, start - at), to = Math.min(node.length, end - at);
       if (from < to) hits.push([node, from, to]);
     }
     for (const [node, from, to] of hits) {
@@ -325,6 +326,17 @@ function paintHighlights() {
       range.surroundContents(mark);
     }
   });
+}
+
+// Reconverting a book can shift positions, so fall back to the nearest copy of the text.
+function locate({ start, end, text }) {
+  const all = $("text").textContent;
+  if (all.slice(start, end).trim().slice(0, 300) === text) return [start, end];
+  let best = -1;
+  for (let at = all.indexOf(text); at >= 0; at = all.indexOf(text, at + 1)) {
+    if (best < 0 || Math.abs(at - start) < Math.abs(best - start)) best = at;
+  }
+  return best < 0 ? [start, end] : [best, best + end - start];
 }
 
 function offset(node, at) {
