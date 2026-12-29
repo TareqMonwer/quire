@@ -6,7 +6,6 @@ const el = (tag, props = {}, ...children) => {
 };
 const headers = { "X-Quire": "1" };
 if (!Source.editable) {
-  $("add").hidden = true;
   $("disconnect").hidden = false;
   $("disconnect").onclick = () => Source.forget();
 }
@@ -59,13 +58,15 @@ async function refresh() {
     showRecent(books);
     all = books;
     search();
-    if (!Source.editable) $("empty").textContent = "No books yet. Add PDFs on your Mac and they will appear here.";
+    if (!Source.editable) $("empty").textContent = "No books yet. Tap Add books to upload a PDF or EPUB.";
   }
   const problem = Source.publishError && await Source.publishError();
   if (problem) $("message").textContent = `Not sent to your phone: ${problem}`;
   const busy = books.some((b) => b.status === "queued" || b.status === "converting");
   clearTimeout(refresh.timer);
-  refresh.timer = setTimeout(refresh, busy ? 1500 : 10000);
+  // The phone asks GitHub, which limits how often; its conversions take minutes anyway.
+  const pause = Source.editable ? (busy ? 1500 : 10000) : (busy ? 15000 : 60000);
+  refresh.timer = setTimeout(refresh, pause);
 }
 
 function ago(time) {
@@ -93,12 +94,16 @@ function showRecent(books) {
 
 function card(book) {
   const href = `read.html?book=${book.id}`;
+  const phone = !Source.editable;
   const status =
+    book.removing ? "Removing…" :
+    phone && book.status === "queued" ? "Converting on GitHub. This takes a few minutes." :
     book.status === "ready" ? (book.format === "epub" ? "EPUB" : `${book.pages} pages`) :
     book.status === "failed" ? `Failed: ${book.error}` :
     book.status === "queued" ? "Waiting to convert" :
     `Converting ${book.done} of ${book.pages}. You can start reading.`;
-  const cover = el("a", { href, className: "cover" });
+  const open = phone && book.status !== "ready" ? {} : { href }; // nothing to read yet
+  const cover = el("a", { ...open, className: "cover" });
   if (book.done) {
     const image = el("img", { alt: "" });
     Source.asset(book.id, "cover.jpg").then((url) => { image.src = url; }).catch(() => image.remove());
@@ -107,15 +112,21 @@ function card(book) {
   const remove = el("button", { className: "link", textContent: "Remove" });
   remove.onclick = async () => {
     if (!confirm(`Remove "${book.title}" from the library? Your original file is not touched.`)) return;
-    await fetch(`api/books/${book.id}`, { method: "DELETE", headers });
+    try {
+      if (phone) await Source.remove(book);
+      else await fetch(`api/books/${book.id}`, { method: "DELETE", headers });
+    } catch (error) {
+      $("message").textContent = error.message;
+    }
     refresh();
   };
   const item = el("li", {}, cover,
-    el("a", { href, className: "title", textContent: book.title }),
+    el("a", { ...open, className: "title", textContent: book.title }),
     el("small", { textContent: status }));
   if (book.status === "converting") item.append(el("progress", { max: book.pages, value: book.done }));
-  if (Source.editable) item.append(remove);
-  if (Source.download) {
+  // On the phone, only books added there can be removed there.
+  if (Source.editable || ((book.origin === "phone" || book.inbox) && !book.removing)) item.append(remove);
+  if (Source.download && book.status === "ready") {
     const save = el("button", { className: "link", textContent: localStorage.getItem(`quire.saved.${book.id}`) ? "Saved offline" : "Download" });
     save.onclick = async () => {
       save.disabled = true;
@@ -138,13 +149,17 @@ async function upload(files) {
   let n = 0;
   for (const file of files) {
     $("message").textContent = `Uploading ${++n} of ${files.length}: ${file.name}`;
-    const body = new FormData();
-    body.append("file", file);
     try {
-      const res = await fetch("api/books", { method: "POST", headers, body });
-      if (!res.ok) failures.push((await res.json()).detail);
-    } catch {
-      failures.push(`Could not upload ${file.name}`);
+      if (Source.upload) {
+        await Source.upload(file);
+      } else {
+        const body = new FormData();
+        body.append("file", file);
+        const res = await fetch("api/books", { method: "POST", headers, body });
+        if (!res.ok) failures.push((await res.json()).detail);
+      }
+    } catch (error) {
+      failures.push(Source.upload ? error.message : `Could not upload ${file.name}`);
     }
     refresh();
   }

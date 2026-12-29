@@ -1,4 +1,4 @@
-// Phone version: read-only, straight from your private GitHub repository.
+// Phone version: straight from your private GitHub repository.
 const Source = (() => {
   const API = "https://api.github.com";
   const saved = JSON.parse(localStorage.getItem("quire.github") || "null");
@@ -12,7 +12,8 @@ const Source = (() => {
       <label>Repository <input name="repo" required autocapitalize="off" autocorrect="off"></label>
       <label>Access token <input name="token" type="password" required autocomplete="off"></label>
       <button>Connect</button>
-      <p><small>Use a fine-grained token limited to that one repository, with Contents: Read-only.
+      <p><small>Use a fine-grained token limited to that one repository, with Contents: Read and write
+      (Read-only is enough if you never add books from here).
       It is stored only on this device.</small></p>`;
     form.querySelector("[role=alert]").textContent = problem || "";
     form.elements.repo.value = saved?.repo || self.QUIRE_REPO || "";
@@ -25,12 +26,40 @@ const Source = (() => {
     document.body.replaceChildren(form);
   }
 
+  const call = (path, options = {}, accept = "application/vnd.github+json") =>
+    fetch(`${API}/repos/${saved.repo}/contents/${path}`, {
+      cache: "no-cache", ...options,
+      headers: { Authorization: `Bearer ${saved.token}`, Accept: accept },
+    });
+
+  // Files waiting for the converter, including removal requests.
+  async function inbox() {
+    try {
+      const res = await call("inbox");
+      return res.ok ? await res.json() : [];
+    } catch {
+      return []; // offline
+    }
+  }
+
+  async function write(method, path, body) {
+    const res = await call(path, { method, body: JSON.stringify(body) });
+    if (res.status === 403 || res.status === 404) {
+      throw new Error("Your token cannot write. Give it Contents: Read and write, or disconnect in Settings and enter a new one.");
+    }
+    if (!res.ok) throw new Error(`GitHub error ${res.status}`);
+  }
+
+  const base64 = (file) => new Promise((done, failed) => {
+    const reader = new FileReader();
+    reader.onload = () => done(reader.result.slice(reader.result.indexOf(",") + 1));
+    reader.onerror = () => failed(new Error(`Could not read ${file.name}`));
+    reader.readAsDataURL(file);
+  });
+
   async function request(path) {
     if (!saved) { setup(); return new Promise(() => {}); }
-    const res = await fetch(`${API}/repos/${saved.repo}/contents/${path}`, {
-      headers: { Authorization: `Bearer ${saved.token}`, Accept: "application/vnd.github.raw+json" },
-      cache: "no-cache",
-    });
+    const res = await call(path, {}, "application/vnd.github.raw+json");
     if (res.status === 401 || res.status === 403) {
       setup("GitHub refused the token. Check that it has not expired.");
       throw new Error("Not authorised");
@@ -65,7 +94,29 @@ const Source = (() => {
       let res;
       try { res = await get("library.json", "", true); }
       catch (error) { setup(`Could not open the library. ${error.message}`); return []; }
-      return (await res.json()).map((b) => ({ ...b, progress: progress(b.id) }));
+      const library = await res.json();
+      const waiting = await inbox();
+      const removing = new Set(waiting.map((f) => f.name.replace(/^remove-/, "")));
+      const added = waiting.filter((f) => !f.name.startsWith("remove-")).map((f) => ({
+        id: f.sha, title: f.name.replace(/^\d+--/, "").replace(/\.(pdf|epub)$/i, ""),
+        status: "queued", inbox: f.name, sha: f.sha,
+      }));
+      return [...added, ...library.map((b) =>
+        ({ ...b, removing: removing.has(b.id), progress: progress(b.id) }))];
+    },
+    async upload(file) {
+      if (!/\.(pdf|epub)$/i.test(file.name)) throw new Error(`${file.name} is not a PDF or EPUB`);
+      if (file.size > 100 * 1024 * 1024) throw new Error(`${file.name} is over GitHub's 100 MB limit`);
+      const name = `${Date.now()}--${file.name.replace(/[\/\\]/g, "-")}`;
+      await write("PUT", `inbox/${encodeURIComponent(name)}`,
+        { message: "Add a book", content: await base64(file) });
+    },
+    async remove(book) {
+      if (book.inbox) {
+        await write("DELETE", `inbox/${encodeURIComponent(book.inbox)}`, { message: "Cancel a book", sha: book.sha });
+      } else {
+        await write("PUT", `inbox/remove-${book.id}`, { message: "Remove a book", content: "" });
+      }
     },
     async book(id) {
       const book = await (await get(`books/${id}/book.json`, "", true)).json();
