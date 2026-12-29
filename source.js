@@ -79,6 +79,22 @@ const Source = (() => {
       const res = await get(`books/${id}/a/${name}`, await version(id));
       return URL.createObjectURL(new Blob([await res.arrayBuffer()], { type: "image/jpeg" }));
     },
+    async download(id, report) {
+      const book = await this.book(id);
+      const v = await version(id);
+      const pictures = new Set(["cover.jpg"]);
+      for (let n = 0; n < book.sections.length; n++) {
+        const data = await this.section(id, n);
+        for (const page of data.pages)
+          for (const found of (page.html || "").matchAll(/src="assets\/([\w-]+\.jpg)"/g)) pictures.add(found[1]);
+        report(Math.round((n / book.sections.length) * 30));
+      }
+      let done = 0;
+      for (const name of pictures) {
+        await get(`books/${id}/a/${name}`, v);
+        report(30 + Math.round((++done / pictures.size) * 70));
+      }
+    },
     saveProgress: (id, value) => localStorage.setItem(`quire.at.${id}`, JSON.stringify(value)),
     forget() { localStorage.removeItem("quire.github"); caches.delete("quire-books").then(() => location.reload()); },
   };

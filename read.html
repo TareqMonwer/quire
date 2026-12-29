@@ -14,11 +14,28 @@
   <header class="bar top chrome">
     <a href="./" aria-label="Back to library">← Library</a>
     <span id="booktitle"></span>
+    <button id="bookmark" aria-label="Bookmark this spot" title="Bookmark this spot">☆</button>
     <button id="tocButton" aria-controls="toc">Contents</button>
     <button id="settingsButton" aria-controls="settings">Aa</button>
   </header>
 
-  <nav id="toc" class="panel" hidden></nav>
+  <section id="toc" class="sheet" hidden aria-label="Contents">
+    <button id="tocClose" class="handle" aria-label="Close contents"></button>
+    <h2 id="tocTitle"></h2>
+    <div class="meter"><progress id="bookProgress" max="100" value="0"></progress><b id="percent">0%</b></div>
+    <div class="tabs">
+      <button id="tabContents" class="on">Contents</button>
+      <button id="tabHighlights">Highlights</button>
+      <button id="tabSearch">Search</button>
+    </div>
+    <nav id="chapters"></nav>
+    <div id="highlights" hidden></div>
+    <div id="find" hidden>
+      <form id="findForm"><input id="findText" type="search" placeholder="Search in this book" required minlength="2"><button>Search</button></form>
+      <div id="results"></div>
+    </div>
+  </section>
+  <button id="mark" class="float" hidden>Highlight</button>
 
   <div id="settings" class="panel" hidden>
     <label>Font
@@ -38,6 +55,7 @@
         <option value="light">Light</option>
         <option value="sepia">Sepia</option>
         <option value="dark">Dark</option>
+        <option value="black">Black</option>
       </select>
     </label>
   </div>
@@ -53,7 +71,7 @@
 
   <dialog id="viewer">
     <form method="dialog"><button>Close</button></form>
-    <img id="viewerImage" alt="Original PDF page">
+    <img id="viewerImage" alt="Enlarged picture. Tap to zoom.">
   </dialog>
   <script src="config.js"></script>
   <script src="source.js"></script>

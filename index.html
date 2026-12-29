@@ -13,14 +13,38 @@
 <body class="library">
   <header class="masthead">
     <h1>Quire</h1>
-    <label class="button" id="add">Add PDFs<input id="files" type="file" accept="application/pdf,.pdf" multiple hidden></label>
+    <label class="button" id="add">Add books<input id="files" type="file" accept=".pdf,.epub,application/pdf,application/epub+zip" multiple hidden></label>
   </header>
   <main>
     <p id="message" role="status"></p>
-    <ul id="shelf"></ul>
-    <button class="link" id="disconnect" hidden>Disconnect this device</button>
-    <p id="empty" hidden>Your shelf is empty. Add a PDF, or drop one anywhere on this page.</p>
+    <div data-view="home">
+      <section id="recent" hidden></section>
+      <ul id="shelf"></ul>
+      <p id="empty" hidden>Your shelf is empty. Add a PDF or EPUB, or drop one anywhere on this page.</p>
+    </div>
+    <div data-view="search" hidden>
+      <input id="query" type="search" placeholder="Search your books by title">
+      <ul id="matches" class="rows"></ul>
+    </div>
+    <div data-view="saved" hidden><ul id="savedList" class="rows"></ul></div>
+    <div data-view="settings" hidden>
+      <label class="row">Theme
+        <select id="theme">
+          <option value="light">Light</option>
+          <option value="sepia">Sepia</option>
+          <option value="dark">Dark</option>
+          <option value="black">Black</option>
+        </select>
+      </label>
+      <button id="disconnect" hidden>Disconnect this device</button>
+    </div>
   </main>
+  <nav class="tabbar">
+    <button data-tab="home" class="on">Home</button>
+    <button data-tab="search">Search</button>
+    <button data-tab="saved">Highlights</button>
+    <button data-tab="settings">Settings</button>
+  </nav>
   <script src="config.js"></script>
   <script src="source.js"></script>
   <script src="library.js"></script>

@@ -11,6 +11,43 @@ if (!Source.editable) {
   $("disconnect").onclick = () => Source.forget();
 }
 let shown = "";
+let all = [];
+
+const settings = () => JSON.parse(localStorage.getItem("quire") || "{}");
+const theme = settings().theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "black" : "light");
+document.documentElement.dataset.theme = $("theme").value = theme;
+$("theme").onchange = () => {
+  document.documentElement.dataset.theme = $("theme").value;
+  localStorage.setItem("quire", JSON.stringify({ ...settings(), theme: $("theme").value }));
+};
+
+function search() {
+  const words = $("query").value.trim().toLowerCase();
+  $("matches").replaceChildren(...all.filter((b) => words && b.title.toLowerCase().includes(words))
+    .map((b) => el("li", {}, el("a", { href: `read.html?book=${b.id}`, textContent: b.title }))));
+}
+$("query").oninput = search;
+
+function showSaved() {
+  const rows = [];
+  for (const book of all) {
+    for (const [kind, label] of [["hl", "Highlight"], ["bm", "Bookmark"]]) {
+      for (const item of JSON.parse(localStorage.getItem(`quire.${kind}.${book.id}`) || "[]")) {
+        rows.push(el("li", {}, el("a", { href: `read.html?book=${book.id}&section=${item.section}` },
+          item.text, el("small", { textContent: `${label} · ${book.title}` }))));
+      }
+    }
+  }
+  $("savedList").replaceChildren(...(rows.length ? rows : [el("li", { textContent: "Nothing saved yet." })]));
+}
+
+for (const tab of document.querySelectorAll("[data-tab]")) {
+  tab.onclick = () => {
+    for (const other of document.querySelectorAll("[data-tab]")) other.classList.toggle("on", other === tab);
+    for (const view of document.querySelectorAll("[data-view]")) view.hidden = view.dataset.view !== tab.dataset.tab;
+    if (tab.dataset.tab === "saved") showSaved();
+  };
+}
 
 async function refresh() {
   const books = await Source.books();
@@ -19,6 +56,9 @@ async function refresh() {
     shown = snapshot;
     $("shelf").replaceChildren(...books.map(card));
     $("empty").hidden = books.length > 0;
+    showRecent(books);
+    all = books;
+    search();
     if (!Source.editable) $("empty").textContent = "No books yet. Add PDFs on your Mac and they will appear here.";
   }
   const problem = Source.publishError && await Source.publishError();
@@ -28,10 +68,33 @@ async function refresh() {
   refresh.timer = setTimeout(refresh, busy ? 1500 : 10000);
 }
 
+function ago(time) {
+  const minutes = Math.round((Date.now() - time) / 60000);
+  const format = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+  if (minutes < 60) return format.format(-minutes, "minute");
+  if (minutes < 1440) return format.format(-Math.round(minutes / 60), "hour");
+  return format.format(-Math.round(minutes / 1440), "day");
+}
+
+function showRecent(books) {
+  const [last] = books.filter((b) => b.progress?.at).sort((a, b) => b.progress.at - a.progress.at);
+  $("recent").hidden = !last;
+  if (!last) return;
+  const image = el("img", { alt: "" });
+  Source.asset(last.id, "cover.jpg").then((url) => { image.src = url; }).catch(() => image.remove());
+  const ring = el("span", { className: "ring", title: `${last.progress.percent}% read` });
+  ring.style.setProperty("--done", `${last.progress.percent}%`);
+  $("recent").replaceChildren(el("h2", { textContent: "Continue reading" }),
+    el("a", { href: `read.html?book=${last.id}` }, image,
+      el("span", {}, el("strong", { textContent: last.title }),
+        el("small", { textContent: `Viewed ${ago(last.progress.at)} · ${last.progress.percent}%` })),
+      ring));
+}
+
 function card(book) {
   const href = `read.html?book=${book.id}`;
   const status =
-    book.status === "ready" ? `${book.pages} pages` :
+    book.status === "ready" ? (book.format === "epub" ? "EPUB" : `${book.pages} pages`) :
     book.status === "failed" ? `Failed: ${book.error}` :
     book.status === "queued" ? "Waiting to convert" :
     `Converting ${book.done} of ${book.pages}. You can start reading.`;
@@ -52,6 +115,21 @@ function card(book) {
     el("small", { textContent: status }));
   if (book.status === "converting") item.append(el("progress", { max: book.pages, value: book.done }));
   if (Source.editable) item.append(remove);
+  if (Source.download) {
+    const save = el("button", { className: "link", textContent: localStorage.getItem(`quire.saved.${book.id}`) ? "Saved offline" : "Download" });
+    save.onclick = async () => {
+      save.disabled = true;
+      try {
+        await Source.download(book.id, (done) => { save.textContent = `Downloading ${done}%`; });
+        localStorage.setItem(`quire.saved.${book.id}`, "1");
+        save.textContent = "Saved offline";
+      } catch (error) {
+        save.textContent = "Download failed, tap to retry";
+      }
+      save.disabled = false;
+    };
+    item.append(save);
+  }
   return item;
 }
 
