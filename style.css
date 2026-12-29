@@ -185,3 +185,18 @@ article blockquote { margin:1.4em 0; padding-left:1em; border-left:3px solid var
 #chapnav div + div { border-left:2px solid var(--line); }
 #chapnav small { display:block; font-weight:700; margin-bottom:.6rem; }
 #chapnav button { max-width:100%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; border:0; padding:0; background:none; color:var(--accent); font-size:1.15rem; font-weight:700; text-decoration:underline; }
+
+/* Printed contents: ruled rows with the page number in its own margin */
+article ol.toc { list-style:none; margin:0; padding:0; border-top:1px solid var(--line); line-height:1.45; }
+article ol.toc + ol.toc { border-top:0; }
+article ol.toc li { margin:0; border-bottom:1px solid var(--line); }
+article ol.toc .toc-row { display:flex; align-items:stretch; gap:.8em; color:inherit; font-weight:inherit; text-decoration:none; }
+article ol.toc a.toc-row:hover { background:var(--code); }
+.toc-title { flex:1; min-width:0; padding:.6em 0; }
+.toc-page { flex:none; width:3.4em; display:flex; align-items:flex-end; justify-content:flex-end; padding:.6em .2em; border-left:2px solid color-mix(in srgb, var(--accent) 35%, var(--bg)); color:var(--soft); font-variant-numeric:tabular-nums; }
+article ol.toc li.toc-0 { margin-top:1.6em; border-top:2px solid var(--accent); border-bottom:2px solid var(--accent); background:var(--code); color:var(--accent); font-family:system-ui,sans-serif; font-weight:800; letter-spacing:.04em; text-transform:uppercase; }
+.toc-0 .toc-title { padding-left:.6em; font-size:.9em; }
+.toc-1 { font-weight:700;  } .toc-1 .toc-title { font-size:1.02em; }
+.toc-2 {   } .toc-2 .toc-title { font-size:.92em; } .toc-2 .toc-title { padding-left:1.3em; }
+.toc-3 {  color:var(--soft); } .toc-3 .toc-title { font-size:.86em; } .toc-3 .toc-title { padding-left:2.8em; }
+.toc-4 {  font-style:italic; color:var(--soft); } .toc-4 .toc-title { font-size:.82em; } .toc-4 .toc-title { padding-left:4.2em; }

@@ -145,7 +145,20 @@ $("tocButton").onclick = () => {
 };
 $("tocClose").onclick = closePanels;
 $("settingsButton").onclick = () => toggle("settings");
+// A row of the printed contents jumps to the page it names.
+async function goToPage(page) {
+  const to = book.sections.findIndex((s) => page >= s.start && page <= s.end);
+  if (to < 0) return;
+  await go(to);
+  $("text").querySelector(`[data-page="${page}"]`)?.scrollIntoView();
+}
 document.addEventListener("click", (e) => {
+  const row = e.target.closest("#text a[data-go]");
+  if (row) {
+    e.preventDefault();
+    if (!String(getSelection())) goToPage(Number(row.dataset.go));
+    return;
+  }
   const picture = e.target.closest("#text img");
   if (picture) return enlarge(picture.src);
   const marked = e.target.closest("mark");
