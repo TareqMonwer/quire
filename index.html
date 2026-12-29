@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Quire · Library</title>
+  <link rel="stylesheet" href="style.css">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; connect-src 'self' https://api.github.com">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+</head>
+<body class="library">
+  <header class="masthead">
+    <h1>Quire</h1>
+    <label class="button" id="add">Add PDFs<input id="files" type="file" accept="application/pdf,.pdf" multiple hidden></label>
+  </header>
+  <main>
+    <p id="message" role="status"></p>
+    <ul id="shelf"></ul>
+    <button class="link" id="disconnect" hidden>Disconnect this device</button>
+    <p id="empty" hidden>Your shelf is empty. Add a PDF, or drop one anywhere on this page.</p>
+  </main>
+  <script src="config.js"></script>
+  <script src="source.js"></script>
+  <script src="library.js"></script>
+</body>
+</html>
